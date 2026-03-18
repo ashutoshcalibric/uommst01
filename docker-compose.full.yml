@@ -1,0 +1,119 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: uom-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: uom_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - uom-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis (for caching and future use)
+  redis:
+    image: redis:7-alpine
+    container_name: uom-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - uom-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ./uom-master
+      dockerfile: Dockerfile
+    container_name: uom-backend
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: uom_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - uom-network
+    volumes:
+      - ./uom-master:/app
+      - /app/node_modules
+    command: >
+      sh -c "
+        npm run build &&
+        npm run migration:run &&
+        npm run start:prod
+      "
+
+  # Frontend
+  frontend:
+    build:
+      context: ./uom-frontend
+      dockerfile: Dockerfile
+    container_name: uom-frontend
+    restart: always
+    environment:
+      REACT_APP_API_URL: http://localhost:3000/api/v1
+      REACT_APP_ENV: production
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    networks:
+      - uom-network
+    volumes:
+      - ./uom-frontend:/app
+      - /app/node_modules
+
+  # Nginx Reverse Proxy (Optional)
+  nginx:
+    image: nginx:alpine
+    container_name: uom-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - uom-network
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  uom-network:
+    driver: bridge

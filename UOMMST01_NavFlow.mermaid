@@ -1,0 +1,58 @@
+%% UOMMST01 Navigation Flow v1.3
+%% Screen IDs match wireframe component names and FS FR references
+%% FR annotations on every screen node
+
+flowchart TB
+    subgraph ENTRY["Entry Points"]
+        MENU["Admin Menu > Masters > UOM"]
+    end
+
+    subgraph SCR_UOM_01["SCR-UOM-01#colon; UOM List & Grid"]
+        LIST["UOM Master List\n─────────────────────\nFR-02.1#colon; Seed review grid (locked classes)\nFR-02.2#colon; Factor read-only (locked)\nFR-02.3#colon; Precision editable 0-6\nFR-02.4#colon; Base checkbox conditional\nFR-02.6#colon; Bulk select checkboxes\nFR-05.1#colon; Class tabs + Status filter + Search\n─────────────────────\nClass tabs#colon; ALL | COUNT | WEIGHT | VOLUME | LENGTH | PACKAGING\nStatus pills#colon; ALL | DRAFT | ACTIVE | INACTIVE\nSearch#colon; code or name\nBase indicator per class tab"]
+    end
+
+    subgraph SCR_UOM_03["SCR-UOM-03#colon; Create PACKAGING Modal"]
+        CREATE["Create PACKAGING UOM\n─────────────────────\nFR-03.2#colon; Code, Name, Class=PACKAGING,\n  Factor=NULL, Precision (0-6)\nFR-03.3#colon; Locked class block notice\n  (ERR-UOM-001)\nFR-03.4#colon; Validation on save\n─────────────────────\nClass auto-set, non-editable\nFactor auto-set NULL\nStatus = DRAFT on create"]
+    end
+
+    subgraph SCR_UOM_04["SCR-UOM-04#colon; UOM Detail View"]
+        DETAIL["UOM Detail\n─────────────────────\nFR-05.2#colon; Full UOM detail\nFR-02.2#colon; Factor read-only display\nFR-02.3#colon; Precision editable (DRAFT)\nFR-02.4#colon; Base status display\nFR-04.1#colon; Downstream ref counts\n─────────────────────\nAll fields displayed\nDownstream#colon; SKUs, Pack Configs,\n  Inventory, Open Orders\nAction#colon; Activate / Deactivate / Reactivate"]
+    end
+
+    subgraph SCR_UOM_05["SCR-UOM-05#colon; Deactivation Confirmation"]
+        DEACT["Deactivation Check\n─────────────────────\nFR-04.1#colon; Dependency check\n  (SKUCOMM01, INVREC01, ORDCAP01)\nFR-04.2#colon; ACTIVE to INACTIVE\nFR-04.4#colon; Hard delete = NEVER\n─────────────────────\nIF references > 0#colon; HARD BLOCK\n  Show dependency list\n  ERR-UOM-004\nIF references = 0#colon; Confirm deactivation\n  Publish ccp.uom.deactivated"]
+    end
+
+    subgraph SCR_UOM_06["SCR-UOM-06#colon; Base Standards Summary"]
+        BASES["Base Standards Report\n─────────────────────\nFR-05.5#colon; One base per class\n─────────────────────\nCOUNT#colon; EA (or not set)\nWEIGHT#colon; KGM (or not set)\nVOLUME#colon; LTR (or not set)\nLENGTH#colon; MTR (or not set)\nPACKAGING#colon; N/A\n─────────────────────\nUsed for#colon; Inventory reports,\ncatch-weight, GRN reconciliation,\nprice comparison, analytics"]
+    end
+
+    %% Navigation paths
+    MENU --> LIST
+
+    LIST -->|"+ Create PACKAGING UOM"| CREATE
+    LIST -->|"Double-click row"| DETAIL
+    LIST -->|"Base Standards button"| BASES
+    LIST -->|"Activate (single)"| LIST
+    LIST -->|"Activate Selected (bulk)\nFR-02.6"| LIST
+
+    CREATE -->|"Create as DRAFT"| LIST
+    CREATE -->|"Cancel"| LIST
+
+    DETAIL -->|"Back to List"| LIST
+    DETAIL -->|"Activate"| DETAIL
+    DETAIL -->|"Deactivate\n(refs > 0)"| DEACT
+    DETAIL -->|"Deactivate\n(refs = 0)"| DETAIL
+    DETAIL -->|"Reactivate"| DETAIL
+
+    DEACT -->|"Close (blocked)"| DETAIL
+    DEACT -->|"Confirm (no refs)"| DETAIL
+
+    BASES -->|"Back to List"| LIST
+
+    style ENTRY fill:#E8F4FD,stroke:#2E75B6
+    style SCR_UOM_01 fill:#F9F9F9,stroke:#1F4E79,stroke-width:2px
+    style SCR_UOM_03 fill:#E8F5E9,stroke:#2E7D32
+    style SCR_UOM_04 fill:#FFF3E0,stroke:#E65100
+    style SCR_UOM_05 fill:#FFEBEE,stroke:#C62828
+    style SCR_UOM_06 fill:#E3F2FD,stroke:#1565C0

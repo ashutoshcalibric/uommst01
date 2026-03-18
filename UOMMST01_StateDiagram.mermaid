@@ -1,0 +1,73 @@
+%% UOMMST01 State Diagram v1.3
+%% Entity: master_uom
+%% FS Reference: FS-UOMMST01 v1.3 Section 9
+%% Screen References: SCR-UOM-01 (list), SCR-UOM-04 (detail), SCR-UOM-05 (deactivation)
+
+stateDiagram-v2
+    direction TB
+
+    state "LOCKED CLASS LIFECYCLE\n(COUNT, WEIGHT, VOLUME, LENGTH)" as LOCKED {
+        [*] --> DRAFT_L : Seed migration creates 27 records in DRAFT [FR-01.1, FR-01.3]
+
+        DRAFT_L : DRAFT
+        DRAFT_L : Admin reviews - precision, base standard
+        DRAFT_L : Factor READ-ONLY (FR-02.2)
+        DRAFT_L : Precision editable 0-6 (FR-02.3)
+        DRAFT_L : Base checkbox conditional (FR-02.4)
+        DRAFT_L : SCR-UOM-01 grid + SCR-UOM-04 detail
+
+        DRAFT_L --> ACTIVE_L : Activate [All validations pass] [FR-02.5] ccp.uom.activated
+
+        ACTIVE_L : ACTIVE
+        ACTIVE_L : No edits. Referenced by downstream.
+        ACTIVE_L : Deactivation requires dependency check
+
+        ACTIVE_L --> INACTIVE_L : Deactivate [No active downstream refs] [FR-04.1, FR-04.2] ccp.uom.deactivated
+
+        INACTIVE_L : INACTIVE
+        INACTIVE_L : Soft deleted. Not available for selection.
+
+        INACTIVE_L --> ACTIVE_L : Reactivate [All fields still valid] [FR-04.3] ccp.uom.reactivated
+
+        note right of DRAFT_L
+            SCR-UOM-01 Review grid
+            SCR-UOM-04 Detail view
+            Bulk activation FR-02.6
+        end note
+
+        note right of ACTIVE_L
+            SCR-UOM-05 Dependency
+            check before deactivation
+            Hard block if refs > 0
+            (ERR-UOM-004)
+        end note
+    }
+
+    state "PACKAGING CLASS LIFECYCLE\n(Admin-extensible)" as PACKAGING {
+        [*] --> DRAFT_P : Seed migration creates 6 OR admin creates new [FR-01.1, FR-03.2]
+
+        DRAFT_P : DRAFT
+        DRAFT_P : Admin creates - code, name
+        DRAFT_P : Class = PACKAGING (auto)
+        DRAFT_P : Factor = NULL (auto)
+        DRAFT_P : Precision editable (FR-03.2)
+        DRAFT_P : SCR-UOM-03 modal for creation
+
+        DRAFT_P --> ACTIVE_P : Activate [Factor must be NULL] [FR-03.4] ccp.uom.activated
+
+        ACTIVE_P : ACTIVE
+        ACTIVE_P : Referenced by pack configs.
+
+        ACTIVE_P --> INACTIVE_P : Deactivate [No active downstream refs] [FR-04.1, FR-04.2] ccp.uom.deactivated
+
+        INACTIVE_P : INACTIVE
+
+        INACTIVE_P --> ACTIVE_P : Reactivate [FR-04.3] ccp.uom.reactivated
+
+        note right of DRAFT_P
+            SCR-UOM-03 Create modal
+            Locked class creation
+            returns ERR-UOM-001
+            (FR-03.3, B-UOM-01)
+        end note
+    }

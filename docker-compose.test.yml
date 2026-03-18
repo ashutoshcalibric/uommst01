@@ -1,0 +1,61 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15
+    container_name: uom-test-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: uom_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    networks:
+      - uom-test-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ./uom-master
+      dockerfile: Dockerfile.dev
+    container_name: uom-test-backend
+    restart: always
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: uom_db
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - uom-test-network
+    volumes:
+      - ./uom-master:/app
+      - /app/node_modules
+    command: >
+      sh -c "
+        npm install &&
+        npm run migration:run &&
+        npm run start:dev
+      "
+
+volumes:
+  postgres_test_data:
+    driver: local
+
+networks:
+  uom-test-network:
+    driver: bridge
